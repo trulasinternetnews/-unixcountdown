@@ -2,32 +2,36 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Windows Epoch and Overflow Tracker</title>
+    <title>Windows FILETIME Overflow & Post-Overflow Tracker</title>
     <style>
         body { font-family: monospace; background: #0f172a; color: #10b981; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
-        .container { text-align: center; background: #1e293b; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); max-width: 800px; width: 90%; }
+        .container { text-align: center; background: #1e293b; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); max-width: 850px; width: 90%; }
         h1 { color: #f59e0b; margin-bottom: 0.5rem; }
-        .tick-value { font-size: 2rem; font-weight: bold; margin: 1rem 0; color: #34d399; }
+        .tick-value { font-size: 2rem; font-weight: bold; margin: 1rem 0; }
         .binary { color: #38bdf8; word-break: break-all; font-size: 0.9rem; margin-bottom: 1rem; background: #0f172a; padding: 10px; border-radius: 4px; }
-        .info { margin: 10px 0; color: #e2e8f0; }
-        .warning { color: #fbbf24; font-weight: bold; margin-top: 15px; }
+        .info { margin: 10px 0; color: #e2e8f0; font-size: 1.1rem; }
+        .highlight { color: #ef4444; font-weight: bold; }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>Windows FILETIME & Overflow Tracker</h1>
-        <p>100ns intervals since Jan 1, 1601</p>
+        <h1>Windows FILETIME Overflow Tracker</h1>
+        <p>Tracking signed 64-bit 100ns intervals since Jan 1, 1601</p>
         <div class="tick-value" id="ticks">Calculating...</div>
         <div class="binary" id="binary">Loading binary...</div>
-        <div class="info" id="utc">UTC: Calculating...</div>
-        <div class="info" id="countdown">Time to 64-bit Overflow: Calculating...</div>
-        <div class="warning" id="wrap">Wrap-around Value: Calculating...</div>
+        <div class="info" id="utc">UTC Date: Calculating...</div>
+        <div class="info" id="status">Status: Calculating...</div>
     </div>
 
     <script>
         const EPOCH_1601_DIFF = Date.UTC(1601, 0, 1);
-        const MAX_INT64_TICKS = 9223372036854775807n; // Signed 64-bit max
+        const MAX_INT64_TICKS = 9223372036854775807n;
         const MIN_INT64_TICKS = -9223372036854775808n;
+        
+        // Exact overflow date: September 14, 30828 at 02:48:05.4775807 UTC
+        const OVERFLOW_DATE = new Date("30828-09-14T02:48:05.477Z");
+        // Reset date upon overflow: approximately January 29, 29627 BC
+        const RESET_DATE_STR = "January 29, 29627 BC";
 
         function updateClock() {
             const now = Date.now();
@@ -39,23 +43,25 @@
             const binaryString = currentTicks.toString(2).padStart(64, '0').slice(-64);
             document.getElementById('binary').innerText = binaryString.match(/.{1,8}/g).join(' ');
 
-            const date = new Date(now);
-            document.getElementById('utc').innerText = "UTC: " + date.toUTCString();
-
-            const ticksRemaining = MAX_INT64_TICKS - currentTicks;
-            if (ticksRemaining > 0n) {
-                const totalSeconds = ticksRemaining / 10000000n;
-                const days = totalSeconds / 86400n;
-                const hours = (totalSeconds % 86400n) / 3600n;
-                const minutes = (totalSeconds % 3600n) / 60n;
-                const seconds = totalSeconds % 60n;
-                document.getElementById('countdown').innerText = 
-                    `Time to Overflow: ${days.toString()}d ${hours.toString()}h ${minutes.toString()}m ${seconds.toString()}s`;
+            if (currentTicks <= MAX_INT64_TICKS) {
+                const date = new Date(now);
+                document.getElementById('utc').innerText = "Current UTC: " + date.toUTCString();
+                document.getElementById('status').innerHTML = 
+                    `Overflow Date: <span class="highlight">September 14, 30828</span>`;
             } else {
-                document.getElementById('countdown').innerText = "Status: OVERFLOWED";
-            }
+                const ticksSinceOverflow = currentTicks - MIN_INT64_TICKS;
+                const secondsSinceOverflow = Number(ticksSinceOverflow) / 10000000;
+                
+                const days = Math.floor(secondsSinceOverflow / 86400);
+                const hrs = Math.floor((secondsSinceOverflow % 86400) / 3600);
+                const mins = Math.floor((secondsSinceOverflow % 3600) / 60);
+                const secs = Math.floor(secondsSinceOverflow % 60);
 
-            document.getElementById('wrap').innerText = "Wraps around to: " + MIN_INT64_TICKS.toLocaleString();
+                document.getElementById('utc').innerText = "Post-Overflow Mode active";
+                document.getElementById('status').innerHTML = 
+                    `Resets to: ${RESET_DATE_STR}<br>` +
+                    `Elapsed T+: <span class="highlight">${days}d ${hrs}h ${mins}m ${secs}s</span>`;
+            }
         }
 
         setInterval(updateClock, 33);
