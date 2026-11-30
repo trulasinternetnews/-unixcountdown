@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Windows Epoch and Overflow Tracker</title>
+    <style>
+        body { font-family: monospace; background: #0f172a; color: #10b981; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        .container { text-align: center; background: #1e293b; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); max-width: 800px; width: 90%; }
+        h1 { color: #f59e0b; margin-bottom: 0.5rem; }
+        .tick-value { font-size: 2rem; font-weight: bold; margin: 1rem 0; color: #34d399; }
+        .binary { color: #38bdf8; word-break: break-all; font-size: 0.9rem; margin-bottom: 1rem; background: #0f172a; padding: 10px; border-radius: 4px; }
+        .info { margin: 10px 0; color: #e2e8f0; }
+        .warning { color: #fbbf24; font-weight: bold; margin-top: 15px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Windows FILETIME & Overflow Tracker</h1>
+        <p>100ns intervals since Jan 1, 1601</p>
+        <div class="tick-value" id="ticks">Calculating...</div>
+        <div class="binary" id="binary">Loading binary...</div>
+        <div class="info" id="utc">UTC: Calculating...</div>
+        <div class="info" id="countdown">Time to 64-bit Overflow: Calculating...</div>
+        <div class="warning" id="wrap">Wrap-around Value: Calculating...</div>
+    </div>
+
+    <script>
+        const EPOCH_1601_DIFF = Date.UTC(1601, 0, 1);
+        const MAX_INT64_TICKS = 9223372036854775807n; // Signed 64-bit max
+        const MIN_INT64_TICKS = -9223372036854775808n;
+
+        function updateClock() {
+            const now = Date.now();
+            const msElapsed = now - EPOCH_1601_DIFF;
+            const currentTicks = BigInt(Math.floor(msElapsed * 10000));
+
+            document.getElementById('ticks').innerText = currentTicks.toLocaleString();
+            
+            const binaryString = currentTicks.toString(2).padStart(64, '0').slice(-64);
+            document.getElementById('binary').innerText = binaryString.match(/.{1,8}/g).join(' ');
+
+            const date = new Date(now);
+            document.getElementById('utc').innerText = "UTC: " + date.toUTCString();
+
+            const ticksRemaining = MAX_INT64_TICKS - currentTicks;
+            if (ticksRemaining > 0n) {
+                const totalSeconds = ticksRemaining / 10000000n;
+                const days = totalSeconds / 86400n;
+                const hours = (totalSeconds % 86400n) / 3600n;
+                const minutes = (totalSeconds % 3600n) / 60n;
+                const seconds = totalSeconds % 60n;
+                document.getElementById('countdown').innerText = 
+                    `Time to Overflow: ${days.toString()}d ${hours.toString()}h ${minutes.toString()}m ${seconds.toString()}s`;
+            } else {
+                document.getElementById('countdown').innerText = "Status: OVERFLOWED";
+            }
+
+            document.getElementById('wrap').innerText = "Wraps around to: " + MIN_INT64_TICKS.toLocaleString();
+        }
+
+        setInterval(updateClock, 33);
+        updateClock();
+    </script>
+</body>
+</html>
